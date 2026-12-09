@@ -10,8 +10,10 @@ import {
   applyFilters,
   resetFilters,
   deleteComponentAsync,
+  setPage,
 } from "../slices/componentsSlice";
 import { ROUTES } from "../Routes";
+import { isMockMode } from "../modules/dataMode";
 import { ComponentCard } from "../components/ComponentCard";
 
 const ARCH_LAYERS = ["Шлюзы", "Бэкенд", "Базы данных", "Кэш", "Хранилище"];
@@ -20,7 +22,7 @@ export const ComponentsGridPage: FC = () => {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
 
-  const { items, loading, filters, error } = useSelector(
+  const { items, loading, filters, error, page, hasNextPage } = useSelector(
     (state: RootState) => state.components
   );
   const { isAuthenticated } = useSelector((state: RootState) => state.user);
@@ -45,8 +47,16 @@ export const ComponentsGridPage: FC = () => {
     navigate(`${ROUTES.FEED}/${componentId}`);
   };
 
-  const handleDeleteCard = (componentId: number) => {
-    dispatch(deleteComponentAsync(componentId));
+  const handlePage = (nextPage: number) => {
+    dispatch(setPage(nextPage));
+    void dispatch(fetchComponentsList());
+  };
+
+  const handleDeleteCard = async (componentId: number) => {
+    const action = await dispatch(deleteComponentAsync(componentId));
+    if (!isMockMode && deleteComponentAsync.fulfilled.match(action)) {
+      handlePage(items.length === 1 && page > 1 ? page - 1 : page);
+    }
   };
 
   const isFilterActive = filters.selectedGroups.length > 0;
@@ -94,6 +104,14 @@ export const ComponentsGridPage: FC = () => {
       </Form>
 
       {error && <Alert variant="danger" className="mx-3" role="alert">{error}</Alert>}
+
+      {(page > 1 || hasNextPage) && (
+        <nav className="catalog-pages" aria-label="Страницы каталога">
+          <Button size="sm" onClick={() => handlePage(page - 1)} disabled={loading || page === 1}>Назад</Button>
+          <span aria-current="page">Страница {page}</span>
+          <Button size="sm" onClick={() => handlePage(page + 1)} disabled={loading || !hasNextPage}>Далее</Button>
+        </nav>
+      )}
 
       {/* СЕТКА КАРТОЧЕК */}
       <div className="cards-grid">

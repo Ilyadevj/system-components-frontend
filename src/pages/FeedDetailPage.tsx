@@ -1,31 +1,66 @@
 import { useEffect, useState } from "react";
 import type { FC } from "react";
 import { Button, Spinner } from "react-bootstrap";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import type { RootState, AppDispatch } from "../store";
-import { fetchComponentsList, likeComponentAsync } from "../slices/componentsSlice";
+import { fetchComponentsList, likeComponentAsync, normalizeComponent } from "../slices/componentsSlice";
+import { api } from "../api";
+import type { SystemComponent } from "../modules/componentsApi";
+import { isMockMode } from "../modules/dataMode";
+import { loadSessionFeed } from "../modules/sessionFeed";
 import { ROUTES } from "../Routes";
 import { getAssetUrl, DEFAULT_IMAGE } from "../utils/assets";
 
 export const FeedDetailPage: FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const after = (useLocation().state as { after?: number } | null)?.after;
   const dispatch = useDispatch<AppDispatch>();
 
   const { items, loading, loaded, error } = useSelector((state: RootState) => state.components);
 
   const [failedVideoId, setFailedVideoId] = useState<number | null>(null);
+  const [serverItem, setServerItem] = useState<SystemComponent>();
+  const [serverLoading, setServerLoading] = useState(!isMockMode);
+  const [serverError, setServerError] = useState("");
 
   const { isAuthenticated } = useSelector((state: RootState) => state.user);
 
   useEffect(() => {
-    if (!loaded) void dispatch(fetchComponentsList());
+    if (isMockMode && !loaded) void dispatch(fetchComponentsList());
   }, [dispatch, loaded]);
 
-  const pageData = id ? items.find((item) => String(item.id) === id) : items[0];
+  useEffect(() => {
+    if (isMockMode) return;
+    const controller = new AbortController();
+    setServerLoading(true);
+    setServerError("");
+    const request = id
+      ? api.systemComponents.systemComponentsFeed({ id: Number(id) }, controller.signal)
+      : loadSessionFeed(after, controller.signal);
+    void request.then(({ data }) => {
+      if (!controller.signal.aborted) setServerItem(normalizeComponent(data));
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setServerItem(undefined);
+        setServerError("Не удалось загрузить компонент");
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setServerLoading(false);
+    });
+    return () => controller.abort();
+  }, [id, after, isAuthenticated]);
+
+  const pageData = isMockMode
+    ? id ? items.find((item) => String(item.id) === id) : items[0]
+    : serverItem;
 
   const handleNext = () => {
+    if (!isMockMode) {
+      if (pageData) navigate(ROUTES.FEED, { state: { after: pageData.id } });
+      return;
+    }
     if (!items.length) return;
     const currentIndex = items.findIndex(
       (item) => String(item.id) === String(pageData?.id)
@@ -41,13 +76,18 @@ export const FeedDetailPage: FC = () => {
 
   const handleLike = () => {
     if (!pageData) return;
-    void dispatch(likeComponentAsync(pageData));
+    void dispatch(likeComponentAsync(pageData)).then((action) => {
+      if (likeComponentAsync.fulfilled.match(action)) {
+        const updated = action.payload;
+        setServerItem((current) => current?.id === updated.id ? updated : current);
+      }
+    });
   };
 
-  if (!pageData) {
+  if (!pageData || serverLoading) {
     return (
       <div className="empty-state">
-        {loading || !loaded ? <Spinner animation="border" /> : (error || "Компонент не найден")}
+        {(isMockMode ? loading || !loaded : serverLoading) ? <Spinner animation="border" /> : (serverError || error || "Компонент не найден")}
       </div>
     );
   }

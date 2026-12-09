@@ -932,3 +932,13 @@ html, body {
     grid-template-columns: 1fr;
   }
 }
+
+
+.catalog-pages {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 16px 16px;
+}

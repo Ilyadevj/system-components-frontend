@@ -14,6 +14,9 @@ export interface ComponentsSliceState {
   mockItems: SystemComponent[];
   loading: boolean;
   loaded: boolean;
+  page: number;
+  hasNextPage: boolean;
+  requestId?: string;
   error: string | null;
   filters: FilterState;
   activeFilters: FilterState;
@@ -24,6 +27,8 @@ const initialState: ComponentsSliceState = {
   mockItems: isMockMode ? COMPONENTS_MOCK.results : [],
   loading: false,
   loaded: false,
+  page: 1,
+  hasNextPage: false,
   error: null,
   filters: { selectedGroups: [] },
   activeFilters: { selectedGroups: [] },
@@ -59,18 +64,17 @@ const selectComponents = (state: unknown) =>
 export const fetchComponentsList = createAsyncThunk(
   "components/fetchComponentsList",
   async (_, { getState, signal }) => {
-    const { activeFilters, mockItems } = selectComponents(getState());
+    const { activeFilters, mockItems, page } = selectComponents(getState());
     const groups = activeFilters.selectedGroups;
     if (isMockMode) {
-      return mockItems.filter((item) => !groups.length || groups.includes(item.grouping));
+      return { items: mockItems.filter((item) => !groups.length || groups.includes(item.grouping)), hasNextPage: false };
     }
 
-    const { data } = await api.systemComponents.systemComponentsList({ groups }, { signal });
+    const { data, headers } = await api.systemComponents.systemComponentsList({ groups, page }, { signal });
     const items = Array.isArray(data) ? data : data?.results;
     if (!Array.isArray(items)) throw new Error("Неизвестный формат ответа от сервера");
-    return items.map(normalizeComponent);
+    return { items: items.map(normalizeComponent), hasNextPage: headers["x-has-next-page"] === "true" };
   },
-  { condition: (_, { getState }) => !selectComponents(getState()).loading }
 );
 
 export const deleteComponentAsync = createAsyncThunk(
@@ -105,10 +109,15 @@ export const componentsSlice = createSlice({
         state.filters.selectedGroups.push(group);
       }
     },
+    setPage(state, action: PayloadAction<number>) {
+      state.page = action.payload;
+    },
     applyFilters(state) {
+      state.page = 1;
       state.activeFilters = { ...state.filters };
     },
     resetFilters(state) {
+      state.page = 1;
       state.filters = { selectedGroups: [] };
       state.activeFilters = { selectedGroups: [] };
     },
@@ -118,16 +127,20 @@ export const componentsSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchComponentsList.pending, (state) => {
+      .addCase(fetchComponentsList.pending, (state, action) => {
+        state.requestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchComponentsList.fulfilled, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
         state.loading = false;
         state.loaded = true;
-        state.items = action.payload;
+        state.items = action.payload.items;
+        state.hasNextPage = action.payload.hasNextPage;
       })
-      .addCase(fetchComponentsList.rejected, (state) => {
+      .addCase(fetchComponentsList.rejected, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
         state.loading = false;
         state.loaded = true;
         state.error = "Не удалось загрузить каталог компонентов";
@@ -150,7 +163,7 @@ export const componentsSlice = createSlice({
   },
 });
 
-export const { toggleGroup, applyFilters, resetFilters, publishMockComponent } =
+export const { toggleGroup, applyFilters, resetFilters, publishMockComponent, setPage } =
   componentsSlice.actions;
 
 export default componentsSlice.reducer;

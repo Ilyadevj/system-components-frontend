@@ -2,6 +2,7 @@ import type { FC } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store";
+import { isMockMode } from "../modules/dataMode";
 import { ROUTES, ROUTE_LABELS } from "../Routes";
 import "./TabBar.css";
 
@@ -18,7 +19,7 @@ export const TabBar: FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const isLogin = location.pathname === ROUTES.LOGIN;
 
   const goToFeed = () => {
-    const firstId = items[0]?.id;
+    const firstId = isMockMode ? items[0]?.id : undefined;
     if (firstId) {
       navigate(`${ROUTES.FEED}/${firstId}`);
     } else {
