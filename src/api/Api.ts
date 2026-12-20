@@ -5,6 +5,7 @@ import type { ComponentsResult } from "../modules/componentsApi";
 export interface FilterParams {
   search?: string;
   groups?: string[];
+  page?: number;
   priority?: string | number;
 }
 
@@ -36,6 +37,11 @@ export class Api {
         ...config,
       });
     },
+
+    systemComponentsFeed: (
+      params: { id?: number; session?: string; after?: number },
+      signal?: AbortSignal,
+    ) => this.instance.get<unknown>("/api/system-components/feed", { params, signal }),
 
     systemComponentsDraft: () =>
       this.instance.get<unknown>("/api/system-components/draft"),

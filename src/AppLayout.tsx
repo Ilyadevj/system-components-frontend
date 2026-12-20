@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FC } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
@@ -7,6 +7,7 @@ import { Alert, Spinner } from "react-bootstrap";
 import type { RootState, AppDispatch } from "./store";
 import { logoutSuccess } from "./slices/userSlice";
 import { resetFilters, fetchComponentsList } from "./slices/componentsSlice";
+import { loadSessionFeed } from "./modules/sessionFeed";
 import { isMockMode } from "./modules/dataMode";
 import { TabBar } from "./components/TabBar";
 import { ROUTES } from "./Routes";
@@ -28,6 +29,15 @@ export const AppLayout: FC = () => {
 
   const { isAuthenticated, username } = useSelector((state: RootState) => state.user);
   const { loading } = useSelector((state: RootState) => state.components);
+
+  useEffect(() => {
+    if (isMockMode) return;
+    const controller = new AbortController();
+    void loadSessionFeed(undefined, controller.signal).catch(() => {
+      // The feed page retries and displays a request error when opened.
+    });
+    return () => controller.abort();
+  }, []);
 
   const isFeed = location.pathname.startsWith(ROUTES.FEED) || location.pathname === "/system-components/feed";
   const isEditor = location.pathname === ROUTES.ADD || ["/editor", "/system-components/editor"].includes(location.pathname);
