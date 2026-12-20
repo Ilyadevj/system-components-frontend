@@ -47,6 +47,15 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+function previewFile(file: File) {
+  return (element: HTMLImageElement | HTMLVideoElement | null) => {
+    if (!element) return;
+    const url = URL.createObjectURL(file);
+    element.src = url;
+    return () => URL.revokeObjectURL(url);
+  };
+}
+
 export const EditorPage: FC = () => {
   const { draft, setDraft } = useOutletContext<EditorOutletContext>();
   const dispatch = useDispatch<AppDispatch>();
@@ -156,7 +165,7 @@ export const EditorPage: FC = () => {
     <>
       {error && <Alert variant="danger" className="mx-3 mt-3">{error}</Alert>}
       {!draft ? (
-        <Form onSubmit={handleCreateDraft} className="editor-form-stack editor-new">
+        <Form onSubmit={handleCreateDraft} className="editor-form-stack component-editor editor-new">
           <Form.Group controlId="component-name" className="field-box">
             <Form.Label className="field-label">Название компонента *</Form.Label>
             <Form.Control
@@ -179,7 +188,8 @@ export const EditorPage: FC = () => {
                 disabled={loading}
               />
               <span className="field-label">Изображение</span>
-              <span className="editor-upload-name">{imageFile?.name || "Добавить изображение"}</span>
+              {imageFile && <img ref={previewFile(imageFile)} alt="Предпросмотр изображения" />}
+              <span className="editor-upload-name">{imageFile ? "Заменить изображение" : "Добавить изображение"}</span>
             </label>
             <label className="editor-upload">
               <input
@@ -189,7 +199,8 @@ export const EditorPage: FC = () => {
                 disabled={loading}
               />
               <span className="field-label">Видео</span>
-              <span className="editor-upload-name">{videoFile?.name || "Добавить видео"}</span>
+              {videoFile && <video ref={previewFile(videoFile)} muted playsInline autoPlay loop />}
+              <span className="editor-upload-name">{videoFile ? "Заменить видео" : "Добавить видео"}</span>
             </label>
           </div>
 
@@ -201,7 +212,7 @@ export const EditorPage: FC = () => {
         </Form>
       ) : (
         /* ЭТАП 2: Черновик уже есть, публикация */
-        <Form onSubmit={handlePublish} className="editor-form-stack">
+        <Form onSubmit={handlePublish} className="editor-form-stack component-editor">
           <input type="hidden" name="id" value={draft.id} />
 
           <div className="draft-component-header">
@@ -299,7 +310,7 @@ export const EditorPage: FC = () => {
           <div className="action-footer">
             <Button
               type="submit"
-              className="submit-btn publish-color"
+              className="submit-btn"
               disabled={loading}
             >
               {loading ? (
