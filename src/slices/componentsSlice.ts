@@ -51,7 +51,7 @@ export function normalizeComponent(raw: unknown): SystemComponent {
     responseTimeMs: Number(obj.responseTimeMs ?? obj.response_time_ms ?? 0),
     description: String(obj.description ?? ""),
     imageUrl: normalizeMediaUrl(obj.imageUrl ?? obj.image_url),
-    videoUrl: normalizeMediaUrl(obj.videoUrl ?? obj.video_url),
+    modelUrl: normalizeMediaUrl(obj.model_url ?? obj.modelUrl),angleX:Number(obj.angle_x??0),angleY:Number(obj.angle_y??0),videoUrl: normalizeMediaUrl(obj.videoUrl ?? obj.video_url),
     likesCount: Number(obj.likesCount ?? obj.likes_count ?? 0),
     isCreator: Boolean(obj.isCreator ?? obj.is_creator),
     isLiked: Boolean(obj.isLiked ?? obj.is_liked),

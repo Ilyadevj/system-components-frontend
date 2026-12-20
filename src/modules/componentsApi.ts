@@ -6,7 +6,7 @@ export interface SystemComponent {
   responseTimeMs: number;
   description: string;
   imageUrl?: string;
-  videoUrl?: string;
+  videoUrl?: string; modelUrl?: string; angleX?: number; angleY?: number;
   likesCount: number;
   isCreator?: boolean;
   isLiked?: boolean;

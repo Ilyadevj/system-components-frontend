@@ -1,10 +1,15 @@
+import Model from "../components/Model";
 import { useEffect, useState } from "react";
 import type { FC } from "react";
 import { Button, Spinner } from "react-bootstrap";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import type { RootState, AppDispatch } from "../store";
-import { fetchComponentsList, likeComponentAsync, normalizeComponent } from "../slices/componentsSlice";
+import {
+  fetchComponentsList,
+  likeComponentAsync,
+  normalizeComponent,
+} from "../slices/componentsSlice";
 import { api } from "../api";
 import type { SystemComponent } from "../modules/componentsApi";
 import { isMockMode } from "../modules/dataMode";
@@ -15,10 +20,13 @@ import { getAssetUrl, DEFAULT_IMAGE } from "../utils/assets";
 export const FeedDetailPage: FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const next = new URLSearchParams(useLocation().search).get("next") === "true";
   const after = (useLocation().state as { after?: number } | null)?.after;
   const dispatch = useDispatch<AppDispatch>();
 
-  const { items, loading, loaded, error } = useSelector((state: RootState) => state.components);
+  const { items, loading, loaded, error } = useSelector(
+    (state: RootState) => state.components,
+  );
 
   const [failedVideoId, setFailedVideoId] = useState<number | null>(null);
   const [serverItem, setServerItem] = useState<SystemComponent>();
@@ -34,36 +42,67 @@ export const FeedDetailPage: FC = () => {
   useEffect(() => {
     if (isMockMode) return;
     const controller = new AbortController();
-    setServerLoading(true);
-    setServerError("");
-    const request = id
-      ? api.systemComponents.systemComponentsFeed({ id: Number(id) }, controller.signal)
-      : loadSessionFeed(after, controller.signal);
-    void request.then(({ data }) => {
-      if (!controller.signal.aborted) setServerItem(normalizeComponent(data));
-    }).catch(() => {
-      if (!controller.signal.aborted) {
-        setServerItem(undefined);
-        setServerError("Не удалось загрузить компонент");
-      }
-    }).finally(() => {
-      if (!controller.signal.aborted) setServerLoading(false);
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+      setServerLoading(true);
+      setServerError("");
+      const request = id
+        ? api.systemComponents.systemComponentsFeed(
+            { id: Number(id), next },
+            controller.signal,
+          )
+        : loadSessionFeed(after, controller.signal, next);
+      void request
+        .then(({ data }) => {
+          if (!controller.signal.aborted)
+            setServerItem(normalizeComponent(data));
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setServerItem(undefined);
+            setServerError("Не удалось загрузить компонент");
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setServerLoading(false);
+        });
     });
     return () => controller.abort();
-  }, [id, after, isAuthenticated]);
+  }, [id, after, isAuthenticated, next]);
+  const current = serverItem?.id;
+  useEffect(() => {
+    if (!current || !next || serverLoading || isMockMode) return;
+    const controller = new AbortController();
+    const timer = setInterval(() => {
+      api.systemComponents
+        .systemComponentsFeed({ id: current }, controller.signal)
+        .then(({ data }) => {
+          if (!controller.signal.aborted)
+            setServerItem(normalizeComponent(data));
+        })
+        .catch(() => {});
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, [current, next, serverLoading]);
 
   const pageData = isMockMode
-    ? id ? items.find((item) => String(item.id) === id) : items[0]
+    ? id
+      ? items.find((item) => String(item.id) === id)
+      : items[0]
     : serverItem;
 
   const handleNext = () => {
     if (!isMockMode) {
-      if (pageData) navigate(ROUTES.FEED, { state: { after: pageData.id } });
+      if (pageData)
+        navigate(ROUTES.FEED + "?next=true", { state: { after: pageData.id } });
       return;
     }
     if (!items.length) return;
     const currentIndex = items.findIndex(
-      (item) => String(item.id) === String(pageData?.id)
+      (item) => String(item.id) === String(pageData?.id),
     );
     const nextItem = items[currentIndex + 1];
     if (nextItem) {
@@ -79,7 +118,9 @@ export const FeedDetailPage: FC = () => {
     void dispatch(likeComponentAsync(pageData)).then((action) => {
       if (likeComponentAsync.fulfilled.match(action)) {
         const updated = action.payload;
-        setServerItem((current) => current?.id === updated.id ? updated : current);
+        setServerItem((current) =>
+          current?.id === updated.id ? updated : current,
+        );
       }
     });
   };
@@ -87,7 +128,11 @@ export const FeedDetailPage: FC = () => {
   if (!pageData || serverLoading) {
     return (
       <div className="empty-state">
-        {(isMockMode ? loading || !loaded : serverLoading) ? <Spinner animation="border" /> : (serverError || error || "Компонент не найден")}
+        {(isMockMode ? loading || !loaded : serverLoading) ? (
+          <Spinner animation="border" />
+        ) : (
+          serverError || error || "Компонент не найден"
+        )}
       </div>
     );
   }
@@ -95,11 +140,20 @@ export const FeedDetailPage: FC = () => {
   const isVideoFailed = failedVideoId === pageData.id;
   const hasVideo = Boolean(pageData.videoUrl && pageData.videoUrl.trim());
   const videoSrc = getAssetUrl(pageData.videoUrl);
-  const imageSrc = pageData.imageUrl && pageData.imageUrl.trim() ? getAssetUrl(pageData.imageUrl) : DEFAULT_IMAGE;
+  const imageSrc =
+    pageData.imageUrl && pageData.imageUrl.trim()
+      ? getAssetUrl(pageData.imageUrl)
+      : DEFAULT_IMAGE;
 
   return (
     <div className="video-container">
-      {hasVideo && !isVideoFailed ? (
+      {!isMockMode ? (
+        <Model
+          url={pageData.modelUrl}
+          x={pageData.angleX}
+          y={pageData.angleY}
+        />
+      ) : hasVideo && !isVideoFailed ? (
         <video
           key={pageData.id}
           className="bg-video"

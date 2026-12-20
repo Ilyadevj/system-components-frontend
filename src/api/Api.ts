@@ -39,7 +39,7 @@ export class Api {
     },
 
     systemComponentsFeed: (
-      params: { id?: number; session?: string; after?: number },
+      params: { id?: number; next?:boolean; session?: string; after?: number },
       signal?: AbortSignal,
     ) => this.instance.get<unknown>("/api/system-components/feed", { params, signal }),
 

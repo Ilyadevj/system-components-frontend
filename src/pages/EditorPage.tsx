@@ -1,3 +1,4 @@
+import Model from "../components/Model";
 import { useEffect, useState } from "react";
 import type { FC, FormEvent } from "react";
 import { Alert, Form, Button, Spinner } from "react-bootstrap";
@@ -7,7 +8,10 @@ import type { RootState, AppDispatch } from "../store";
 import axios from "axios";
 import { api } from "../api";
 import { isMockMode } from "../modules/dataMode";
-import { normalizeComponent, publishMockComponent } from "../slices/componentsSlice";
+import {
+  normalizeComponent,
+  publishMockComponent,
+} from "../slices/componentsSlice";
 import { ROUTES } from "../Routes";
 import type { ComponentDraft } from "../AppLayout";
 
@@ -25,6 +29,7 @@ function toDraft(data: unknown): ComponentDraft {
   const component = normalizeComponent(data);
   return {
     id: component.id,
+    modelUrl: component.modelUrl,
     name: component.name,
     imageUrl: getAssetUrl(component.imageUrl) || defaultImage,
     videoUrl: getAssetUrl(component.videoUrl) || defaultVideo,
@@ -41,7 +46,10 @@ function readPreview(file: File): Promise<string> {
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError(error) && typeof error.response?.data?.error === "string") {
+  if (
+    axios.isAxiosError(error) &&
+    typeof error.response?.data?.error === "string"
+  ) {
     return error.response.data.error;
   }
   return fallback;
@@ -74,19 +82,25 @@ export const EditorPage: FC = () => {
   useEffect(() => {
     if (!isAuthenticated || isMockMode) return;
     let active = true;
-    api.systemComponents.systemComponentsDraft()
+    api.systemComponents
+      .systemComponentsDraft()
       .then(({ data }) => {
         if (active) setDraft(toDraft(data));
       })
       .catch((err: unknown) => {
-        if (active && (!axios.isAxiosError(err) || err.response?.status !== 404)) {
+        if (
+          active &&
+          (!axios.isAxiosError(err) || err.response?.status !== 404)
+        ) {
           setError("Не удалось загрузить черновик");
         }
       })
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [isAuthenticated, setDraft]);
 
   const handleCreateDraft = async (e: FormEvent) => {
@@ -106,8 +120,15 @@ export const EditorPage: FC = () => {
         const form = new FormData();
         form.set("name", name.trim());
         if (imageFile) form.set("image", imageFile);
-        if (videoFile) form.set("video", videoFile);
-        const { data } = await api.systemComponents.systemComponentsCreate(form);
+        form.set(
+          "english",
+          String(
+            new FormData(e.currentTarget as HTMLFormElement).get("english"),
+          ),
+        );
+        if (videoFile) form.set("model", videoFile);
+        const { data } =
+          await api.systemComponents.systemComponentsCreate(form);
         setDraft(toDraft(data));
       }
     } catch (err) {
@@ -140,13 +161,15 @@ export const EditorPage: FC = () => {
     setError("");
     try {
       if (isMockMode) {
-        dispatch(publishMockComponent({
-          ...draft,
-          ...fields,
-          responseTimeMs: 0,
-          likesCount: 0,
-          isCreator: true,
-        }));
+        dispatch(
+          publishMockComponent({
+            ...draft,
+            ...fields,
+            responseTimeMs: 0,
+            likesCount: 0,
+            isCreator: true,
+          }),
+        );
       } else {
         await api.systemComponents.systemComponentsPublish(draft.id, fields);
       }
@@ -163,11 +186,20 @@ export const EditorPage: FC = () => {
 
   return (
     <>
-      {error && <Alert variant="danger" className="mx-3 mt-3">{error}</Alert>}
+      {error && (
+        <Alert variant="danger" className="mx-3 mt-3">
+          {error}
+        </Alert>
+      )}
       {!draft ? (
-        <Form onSubmit={handleCreateDraft} className="editor-form-stack component-editor editor-new">
+        <Form
+          onSubmit={handleCreateDraft}
+          className="editor-form-stack component-editor editor-new"
+        >
           <Form.Group controlId="component-name" className="field-box">
-            <Form.Label className="field-label">Название компонента *</Form.Label>
+            <Form.Label className="field-label">
+              Название компонента *
+            </Form.Label>
             <Form.Control
               name="name"
               className="text-input"
@@ -179,6 +211,19 @@ export const EditorPage: FC = () => {
             />
           </Form.Group>
 
+          {!isMockMode && (
+            <label className="field-label">
+              Описание на английском (50-100 символов)
+              <input
+                name="english"
+                className="text-input"
+                required
+                minLength={50}
+                maxLength={100}
+                pattern="[A-Za-z][A-Za-z .,\x28\x290-9\x2D]{49,99}"
+              />
+            </label>
+          )}
           <div className="editor-uploads">
             <label className="editor-upload">
               <input
@@ -188,19 +233,42 @@ export const EditorPage: FC = () => {
                 disabled={loading}
               />
               <span className="field-label">Изображение</span>
-              {imageFile && <img ref={previewFile(imageFile)} alt="Предпросмотр изображения" />}
-              <span className="editor-upload-name">{imageFile ? "Заменить изображение" : "Добавить изображение"}</span>
+              {imageFile && (
+                <img
+                  ref={previewFile(imageFile)}
+                  alt="Предпросмотр изображения"
+                />
+              )}
+              <span className="editor-upload-name">
+                {imageFile ? "Заменить изображение" : "Добавить изображение"}
+              </span>
             </label>
             <label className="editor-upload">
               <input
                 type="file"
-                accept="video/*"
+                accept={isMockMode ? "video/*" : ".glb"}
                 onChange={(e) => setVideoFile(e.target.files?.[0])}
                 disabled={loading}
               />
-              <span className="field-label">Видео</span>
-              {videoFile && <video ref={previewFile(videoFile)} muted playsInline autoPlay loop />}
-              <span className="editor-upload-name">{videoFile ? "Заменить видео" : "Добавить видео"}</span>
+              <span className="field-label">
+                {isMockMode ? "Видео" : "3D-модель GLB"}
+              </span>
+              {isMockMode && videoFile && (
+                <video
+                  ref={previewFile(videoFile)}
+                  muted
+                  playsInline
+                  autoPlay
+                  loop
+                />
+              )}
+              <span className="editor-upload-name">
+                {!isMockMode
+                  ? videoFile?.name || "Добавить модель"
+                  : videoFile
+                    ? "Заменить видео"
+                    : "Добавить видео"}
+              </span>
             </label>
           </div>
 
@@ -212,7 +280,10 @@ export const EditorPage: FC = () => {
         </Form>
       ) : (
         /* ЭТАП 2: Черновик уже есть, публикация */
-        <Form onSubmit={handlePublish} className="editor-form-stack component-editor">
+        <Form
+          onSubmit={handlePublish}
+          className="editor-form-stack component-editor"
+        >
           <input type="hidden" name="id" value={draft.id} />
 
           <div className="draft-component-header">
@@ -234,18 +305,26 @@ export const EditorPage: FC = () => {
             </div>
 
             <div className="media-preview-card">
-              <div className="media-preview-label">Демонстрационное видео</div>
-              <video
-                className="media-preview-video"
-                autoPlay
-                loop
-                muted
-                playsInline
-                src={draft.videoUrl || defaultVideo}
-                onError={(e) => {
-                  (e.currentTarget as HTMLVideoElement).src = defaultVideo;
-                }}
-              />
+              <div className="media-preview-label">
+                {isMockMode ? "Демонстрационное видео" : "3D-модель"}
+              </div>
+              {!isMockMode ? (
+                <div style={{ height: 180 }}>
+                  <Model url={draft.modelUrl} x={20} y={30} />
+                </div>
+              ) : (
+                <video
+                  className="media-preview-video"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  src={draft.videoUrl || defaultVideo}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLVideoElement).src = defaultVideo;
+                  }}
+                />
+              )}
             </div>
           </div>
 
@@ -289,9 +368,7 @@ export const EditorPage: FC = () => {
             </div>
 
             <div className="field-box">
-              <Form.Label className="field-label">
-                Приоритет *
-              </Form.Label>
+              <Form.Label className="field-label">Приоритет *</Form.Label>
               <Form.Select
                 name="priority"
                 className="text-input"
@@ -308,11 +385,7 @@ export const EditorPage: FC = () => {
           </div>
 
           <div className="action-footer">
-            <Button
-              type="submit"
-              className="submit-btn"
-              disabled={loading}
-            >
+            <Button type="submit" className="submit-btn" disabled={loading}>
               {loading ? (
                 <>
                   <Spinner animation="border" size="sm" className="me-2" />

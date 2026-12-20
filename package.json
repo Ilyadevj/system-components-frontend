@@ -13,24 +13,31 @@
     "deploy": "gh-pages --nojekyll -d dist",
     "serve:https": "node server/reverse-proxy.mjs",
     "generate-cert": "bash scripts/generate-cert.sh",
-    "generate-api": "node scripts/generate-api.mjs"
+    "generate-api": "node scripts/generate-api.mjs",
+    "guest": "vite build native --outDir ../guest-dist --emptyOutDir",
+    "desktop": "tauri build --bundles app"
   },
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "@reduxjs/toolkit": "^2.14.0",
+    "@tauri-apps/plugin-http": "^2.10.0",
     "axios": "^1.21.1",
     "bootstrap": "^5.3.8",
     "react": "^19.3.1",
     "react-bootstrap": "^2.10.10",
     "react-dom": "^19.3.1",
     "react-redux": "^9.3.1",
-    "react-router-dom": "^6.30.6"
+    "react-router-dom": "^6.30.6",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/react-redux": "^7.1.35",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.1.2",
     "eslint": "^10.14.0",
     "eslint-plugin-react-hooks": "^7.1.1",

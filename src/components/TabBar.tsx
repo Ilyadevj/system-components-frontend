@@ -23,7 +23,7 @@ export const TabBar: FC<{ onLogout: () => void }> = ({ onLogout }) => {
     if (firstId) {
       navigate(`${ROUTES.FEED}/${firstId}`);
     } else {
-      navigate(ROUTES.FEED);
+      navigate(ROUTES.FEED+"?next=true");
     }
   };
 

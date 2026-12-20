@@ -17,7 +17,7 @@ export interface ComponentDraft {
   id: number;
   name: string;
   imageUrl: string;
-  videoUrl: string;
+  videoUrl: string; modelUrl?: string;
 }
 
 export const AppLayout: FC = () => {

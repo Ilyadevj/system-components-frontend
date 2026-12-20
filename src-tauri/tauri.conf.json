@@ -1,0 +1,1 @@
+{"productName":"Components Guest","version":"0.1.0","identifier":"dev.ilyadevj.components","build":{"beforeBuildCommand":"npm run guest","frontendDist":"../guest-dist"},"app":{"windows":[{"title":"Компоненты системы","width":980,"height":740}]},"bundle":{"active":true,"targets":["app"],"icon":["icons/icon.png"]}}
